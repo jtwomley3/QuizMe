@@ -110,7 +110,6 @@ export default function StatsScreen() {
             baseViewBox={usMapData.viewBox as [number, number, number, number]}
             featureColors={usMapColors}
             showSmallPins={false}
-            height={200}
           />
         </PlayCard>
 

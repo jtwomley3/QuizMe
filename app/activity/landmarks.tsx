@@ -202,81 +202,118 @@ export default function LandmarksScreen() {
           />
         </ScrollView>
       ) : phase === 'play' && current ? (
-        <ScrollView contentContainerStyle={styles.playWrap} showsVerticalScrollIndicator={false}>
-          <PlayCard style={styles.landmarkCard}>
-            <View style={styles.badgeRow}>
-              <Text style={styles.badgeEmoji}>{current.emoji}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.catTag}>
-                  {current.category === 'landmark' ? 'MAN-MADE LANDMARK' : 'NATURAL WONDER'} •{' '}
-                  {index + 1}/{deck.length}
-                </Text>
-                <Text style={styles.landmarkName}>{current.name}</Text>
+        mode === 'map' ? (
+          <View style={styles.playMapWrap}>
+            <PlayCard style={styles.landmarkCard}>
+              <View style={styles.badgeRow}>
+                <Text style={styles.badgeEmoji}>{current.emoji}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.catTag}>
+                    {current.category === 'landmark' ? 'MAN-MADE LANDMARK' : 'NATURAL WONDER'} •{' '}
+                    {index + 1}/{deck.length}
+                  </Text>
+                  <Text style={styles.landmarkName}>{current.name}</Text>
+                </View>
+                {!resolved && !hintActive ? (
+                  <TactileButton title="Hint" size="sm" outline onPress={() => setHintActive(true)} />
+                ) : null}
               </View>
-              {mode === 'map' && !resolved && !hintActive ? (
-                <TactileButton title="Hint" size="sm" outline onPress={() => setHintActive(true)} />
-              ) : null}
-            </View>
-            <Text style={styles.clueText}>{current.clue}</Text>
-          </PlayCard>
+              <Text style={styles.clueText}>{current.clue}</Text>
+            </PlayCard>
 
-          {mode === 'map' ? (
-            <>
-              <InteractiveMap
-                features={features}
-                baseViewBox={baseViewBox}
-                initialViewBox={
-                  hintActive ? CONTINENT_VIEWBOX[current.continent] : CONTINENT_VIEWBOX.World
-                }
-                featureColors={featureColors}
-                onSelectFeature={handleMapTap}
-                height={295}
-              />
-              {!resolved ? (
-                <Text style={styles.tipText}>
-                  Tap the country where {current.name} is located!{' '}
-                  {hintActive ? `(Hint: Check ${current.continent}!)` : ''}
-                </Text>
-              ) : null}
-            </>
-          ) : !resolved ? (
-            <View style={styles.choicesCol}>
-              {triviaChoices.map((country) => (
-                <TactileButton
-                  key={country}
-                  title={country}
-                  outline
-                  size="lg"
-                  onPress={() => handleTriviaPick(country)}
-                />
-              ))}
-            </View>
-          ) : null}
+            <InteractiveMap
+              features={features}
+              baseViewBox={baseViewBox}
+              initialViewBox={
+                hintActive ? CONTINENT_VIEWBOX[current.continent] : CONTINENT_VIEWBOX.World
+              }
+              featureColors={featureColors}
+              onSelectFeature={handleMapTap}
+              fill
+            />
 
-          {resolved ? (
-            <View
-              style={[
-                styles.factBanner,
-                {
-                  backgroundColor: resolved.correct ? Colors.greenLight : Colors.orangeLight,
-                  borderColor: resolved.correct ? Colors.green : Colors.orange,
-                },
-              ]}
-            >
-              <Text style={styles.factTitle}>
-                {resolved.correct ? '🎉 ' : '🌍 '}
-                {resolved.message}
+            {!resolved ? (
+              <Text style={styles.tipText}>
+                Tap the country where {current.name} is located!{' '}
+                {hintActive ? `(Hint: Check ${current.continent}!)` : ''}
               </Text>
-              <Text style={styles.factBody}>💡 {current.funFact}</Text>
-              <TactileButton
-                title={index + 1 >= deck.length ? 'See Results' : 'Next Wonder'}
-                color={resolved.correct ? Colors.green : Colors.orange}
-                shadowColor={resolved.correct ? Colors.greenDark : Colors.orangeDark}
-                onPress={nextItem}
-              />
-            </View>
-          ) : null}
-        </ScrollView>
+            ) : (
+              <View
+                style={[
+                  styles.factBanner,
+                  {
+                    backgroundColor: resolved.correct ? Colors.greenLight : Colors.orangeLight,
+                    borderColor: resolved.correct ? Colors.green : Colors.orange,
+                  },
+                ]}
+              >
+                <Text style={styles.factTitle}>
+                  {resolved.correct ? '🎉 ' : '🌍 '}
+                  {resolved.message}
+                </Text>
+                <Text style={styles.factBody}>💡 {current.funFact}</Text>
+                <TactileButton
+                  title={index + 1 >= deck.length ? 'See Results' : 'Next Wonder'}
+                  color={resolved.correct ? Colors.green : Colors.orange}
+                  shadowColor={resolved.correct ? Colors.greenDark : Colors.orangeDark}
+                  onPress={nextItem}
+                />
+              </View>
+            )}
+          </View>
+        ) : (
+          <ScrollView contentContainerStyle={styles.playWrap} showsVerticalScrollIndicator={false}>
+            <PlayCard style={styles.landmarkCard}>
+              <View style={styles.badgeRow}>
+                <Text style={styles.badgeEmoji}>{current.emoji}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.catTag}>
+                    {current.category === 'landmark' ? 'MAN-MADE LANDMARK' : 'NATURAL WONDER'} •{' '}
+                    {index + 1}/{deck.length}
+                  </Text>
+                  <Text style={styles.landmarkName}>{current.name}</Text>
+                </View>
+              </View>
+              <Text style={styles.clueText}>{current.clue}</Text>
+            </PlayCard>
+
+            {!resolved ? (
+              <View style={styles.choicesCol}>
+                {triviaChoices.map((country) => (
+                  <TactileButton
+                    key={country}
+                    title={country}
+                    outline
+                    size="lg"
+                    onPress={() => handleTriviaPick(country)}
+                  />
+                ))}
+              </View>
+            ) : (
+              <View
+                style={[
+                  styles.factBanner,
+                  {
+                    backgroundColor: resolved.correct ? Colors.greenLight : Colors.orangeLight,
+                    borderColor: resolved.correct ? Colors.green : Colors.orange,
+                  },
+                ]}
+              >
+                <Text style={styles.factTitle}>
+                  {resolved.correct ? '🎉 ' : '🌍 '}
+                  {resolved.message}
+                </Text>
+                <Text style={styles.factBody}>💡 {current.funFact}</Text>
+                <TactileButton
+                  title={index + 1 >= deck.length ? 'See Results' : 'Next Wonder'}
+                  color={resolved.correct ? Colors.green : Colors.orange}
+                  shadowColor={resolved.correct ? Colors.greenDark : Colors.orangeDark}
+                  onPress={nextItem}
+                />
+              </View>
+            )}
+          </ScrollView>
+        )
       ) : (
         <SessionSummary
           score={score}
@@ -295,6 +332,7 @@ const styles = StyleSheet.create({
   sectionCard: { gap: 12 },
   label: { ...Typography.label, color: Colors.inkSecondary, marginTop: 2 },
   playWrap: { padding: Spacing.md, gap: 12, paddingBottom: 36 },
+  playMapWrap: { flex: 1, padding: Spacing.sm, gap: 10 },
   landmarkCard: { gap: 8 },
   badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   badgeEmoji: { fontSize: 38 },

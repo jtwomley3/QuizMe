@@ -233,7 +233,6 @@ export default function USStatesMapScreen() {
             baseViewBox={baseViewBox}
             initialViewBox={REGION_VIEWBOX[region]}
             playableIds={playableIds}
-            height={210}
           />
 
           <TactileButton
@@ -246,7 +245,7 @@ export default function USStatesMapScreen() {
           />
         </ScrollView>
       ) : phase === 'play' && current ? (
-        <ScrollView contentContainerStyle={styles.playWrap} showsVerticalScrollIndicator={false}>
+        <View style={styles.playWrap}>
           <PlayCard style={styles.promptBar}>
             <View style={styles.promptLeft}>
               <Text style={styles.promptSub}>
@@ -275,7 +274,7 @@ export default function USStatesMapScreen() {
             playableIds={playableIds}
             featureColors={featureColors}
             onSelectFeature={mode === 'tap' ? handleMapTap : undefined}
-            height={320}
+            fill
           />
 
           {statusMessage ? (
@@ -301,7 +300,7 @@ export default function USStatesMapScreen() {
               ))}
             </View>
           ) : null}
-        </ScrollView>
+        </View>
       ) : (
         <SessionSummary
           score={score}
@@ -330,9 +329,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   playWrap: {
-    padding: Spacing.md,
-    gap: 12,
-    paddingBottom: 36,
+    flex: 1,
+    padding: Spacing.sm,
+    gap: 10,
   },
   promptBar: {
     flexDirection: 'row',

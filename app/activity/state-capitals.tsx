@@ -13,11 +13,13 @@ import {
   ScreenShell,
   SessionSummary,
   TactileButton,
+  TierSelector,
 } from '../../src/components/DuolingoUI';
 import { US_STATES, USRegion, USStateInfo } from '../../src/data/usStates';
 import usMapData from '../../src/data/usMapPaths.json';
 import { calculateSessionXp, selectPracticeQueue } from '../../src/engine/leitner';
 import { useProfiles } from '../../src/storage/ProfileContext';
+import { AgeTier } from '../../src/types';
 import { Colors, Radii, Spacing, Typography } from '../../src/theme';
 import { hapticError, hapticSuccess } from '../../src/utils/haptics';
 
@@ -56,6 +58,7 @@ function buildChoices(target: USStateInfo, askCapital: boolean): string[] {
 export default function StateCapitalsScreen() {
   const { activeProfile, loadMasteryMap, recordItemResult, logCompletedSession } = useProfiles();
 
+  const [tier, setTier] = useState<AgeTier>(activeProfile?.tier ?? 'kids8');
   const [region, setRegion] = useState<RegionFilter>('All');
   const [direction, setDirection] = useState<DirectionMode>('state-to-capital');
   const [answerMode, setAnswerMode] = useState<AnswerMode>('choice');
@@ -144,7 +147,7 @@ export default function StateCapitalsScreen() {
       const durationSec = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 1000));
       await logCompletedSession({
         activityId: 'state-capitals',
-        tier: activeProfile?.tier ?? 'kids8',
+        tier,
         score,
         total: deck.length,
         xpEarned: xp,
@@ -184,6 +187,14 @@ export default function StateCapitalsScreen() {
       {phase === 'setup' ? (
         <ScrollView contentContainerStyle={styles.setupWrap} showsVerticalScrollIndicator={false}>
           <PlayCard style={styles.sectionCard}>
+            <Text style={styles.label}>DIFFICULTY TIER</Text>
+            <TierSelector value={tier} onChange={setTier} />
+            {tier === 'adults' ? (
+              <Text style={styles.tierHint}>
+                Adult mode hides the state shape clue when naming the state from a capital city.
+              </Text>
+            ) : null}
+
             <Text style={styles.label}>REGION</Text>
             <ChipRow<RegionFilter>
               value={region}
@@ -253,7 +264,9 @@ export default function StateCapitalsScreen() {
               Card {index + 1} of {deck.length} • {current.state.region}
             </Text>
 
-            {renderStateSilhouette(current.state.fips)}
+            {!(tier === 'adults' && !current.askCapital)
+              ? renderStateSilhouette(current.state.fips)
+              : null}
 
             <Text style={styles.promptSub}>
               {current.askCapital ? 'What is the capital of...' : 'Which US state has the capital...'}
@@ -397,6 +410,11 @@ const styles = StyleSheet.create({
     ...Typography.label,
     color: Colors.inkSecondary,
     marginTop: 2,
+  },
+  tierHint: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.inkSecondary,
   },
   playWrap: {
     padding: Spacing.md,

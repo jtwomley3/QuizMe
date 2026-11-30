@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { Colors, Radii } from '../theme';
@@ -31,6 +32,7 @@ interface InteractiveMapProps {
   showSmallPins?: boolean;
   onSelectFeature?: (id: string) => void;
   height?: number;
+  fill?: boolean;
 }
 
 export function InteractiveMap({
@@ -41,11 +43,20 @@ export function InteractiveMap({
   playableIds,
   showSmallPins = true,
   onSelectFeature,
-  height = 310,
+  height,
+  fill = false,
 }: InteractiveMapProps) {
+  const { width: winWidth, height: winHeight } = useWindowDimensions();
   const defaultVb = initialViewBox ?? baseViewBox;
+  const aspectRatio = baseViewBox[3] / Math.max(1, baseViewBox[2]);
+  const adaptiveHeight =
+    height ??
+    Math.round(
+      Math.max(220, Math.min(winHeight * 0.44, (winWidth - 36) * aspectRatio)),
+    );
+
   const [vb, setVb] = useState<[number, number, number, number]>(defaultVb);
-  const [layout, setLayout] = useState({ width: 340, height });
+  const [layout, setLayout] = useState({ width: Math.max(300, winWidth - 32), height: adaptiveHeight });
   const vbRef = useRef(vb);
   vbRef.current = vb;
 
@@ -144,13 +155,18 @@ export function InteractiveMap({
     setLayout({ width, height: h });
   };
 
-  // Scale stroke & pin radius cleanly with current zoom level
+  // Scale stroke, pin radius, and controls cleanly with current zoom and screen size
   const zoomRatio = vb[2] / baseViewBox[2];
   const strokeWidth = Math.max(0.5, 1.3 * zoomRatio);
   const pinRadius = Math.max(2.6, 5.8 * zoomRatio);
+  const isLargeViewport = layout.width >= 560;
 
   return (
-    <View style={[styles.wrap, { height }]} onLayout={onLayout} {...panResponder.panHandlers}>
+    <View
+      style={[styles.wrap, fill ? styles.wrapFill : { height: adaptiveHeight }]}
+      onLayout={onLayout}
+      {...panResponder.panHandlers}
+    >
       <Svg
         width="100%"
         height="100%"
@@ -202,14 +218,26 @@ export function InteractiveMap({
 
       {/* Floating Zoom Controls */}
       <View style={styles.controls}>
-        <Pressable onPress={() => zoomBy(0.72)} style={styles.ctrlBtn} accessibilityLabel="Zoom in">
-          <Text style={styles.ctrlText}>+</Text>
+        <Pressable
+          onPress={() => zoomBy(0.72)}
+          style={[styles.ctrlBtn, isLargeViewport && styles.ctrlBtnLarge]}
+          accessibilityLabel="Zoom in"
+        >
+          <Text style={[styles.ctrlText, isLargeViewport && styles.ctrlTextLarge]}>+</Text>
         </Pressable>
-        <Pressable onPress={() => zoomBy(1.38)} style={styles.ctrlBtn} accessibilityLabel="Zoom out">
-          <Text style={styles.ctrlText}>−</Text>
+        <Pressable
+          onPress={() => zoomBy(1.38)}
+          style={[styles.ctrlBtn, isLargeViewport && styles.ctrlBtnLarge]}
+          accessibilityLabel="Zoom out"
+        >
+          <Text style={[styles.ctrlText, isLargeViewport && styles.ctrlTextLarge]}>−</Text>
         </Pressable>
-        <Pressable onPress={resetZoom} style={styles.ctrlBtn} accessibilityLabel="Reset view">
-          <Text style={styles.ctrlReset}>⟲</Text>
+        <Pressable
+          onPress={resetZoom}
+          style={[styles.ctrlBtn, isLargeViewport && styles.ctrlBtnLarge]}
+          accessibilityLabel="Reset view"
+        >
+          <Text style={[styles.ctrlReset, isLargeViewport && styles.ctrlResetLarge]}>⟲</Text>
         </Pressable>
       </View>
     </View>
@@ -227,6 +255,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
   },
+  wrapFill: {
+    flex: 1,
+    minHeight: 240,
+  },
   controls: {
     position: 'absolute',
     right: 10,
@@ -243,15 +275,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  ctrlBtnLarge: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+  },
   ctrlText: {
     fontSize: 20,
     fontWeight: '900',
     color: Colors.ink,
     lineHeight: 22,
   },
+  ctrlTextLarge: {
+    fontSize: 24,
+    lineHeight: 26,
+  },
   ctrlReset: {
     fontSize: 16,
     fontWeight: '900',
     color: Colors.ink,
+  },
+  ctrlResetLarge: {
+    fontSize: 20,
   },
 });

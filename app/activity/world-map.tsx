@@ -257,7 +257,6 @@ export default function WorldMapScreen() {
             baseViewBox={baseViewBox}
             initialViewBox={CONTINENT_VIEWBOX[scope]}
             playableIds={continentTappableIds}
-            height={210}
           />
 
           <TactileButton
@@ -271,7 +270,7 @@ export default function WorldMapScreen() {
           />
         </ScrollView>
       ) : phase === 'play' && current ? (
-        <ScrollView contentContainerStyle={styles.playWrap} showsVerticalScrollIndicator={false}>
+        <View style={styles.playWrap}>
           <PlayCard style={styles.promptBar}>
             <View style={{ flex: 1 }}>
               <Text style={styles.promptSub}>
@@ -295,7 +294,7 @@ export default function WorldMapScreen() {
             playableIds={continentTappableIds}
             featureColors={featureColors}
             onSelectFeature={mode === 'tap' ? handleMapTap : undefined}
-            height={320}
+            fill
           />
 
           {statusMessage ? (
@@ -321,7 +320,7 @@ export default function WorldMapScreen() {
               ))}
             </View>
           ) : null}
-        </ScrollView>
+        </View>
       ) : (
         <SessionSummary
           score={score}
@@ -339,7 +338,7 @@ const styles = StyleSheet.create({
   setupWrap: { padding: Spacing.md, gap: 14, paddingBottom: 36 },
   sectionCard: { gap: 12 },
   label: { ...Typography.label, color: Colors.inkSecondary, marginTop: 2 },
-  playWrap: { padding: Spacing.md, gap: 12, paddingBottom: 36 },
+  playWrap: { flex: 1, padding: Spacing.sm, gap: 10 },
   promptBar: {
     flexDirection: 'row',
     alignItems: 'center',
