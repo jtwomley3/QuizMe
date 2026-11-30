@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  LayoutChangeEvent,
   Modal,
   Pressable,
   ScrollView,
@@ -9,6 +10,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
 import {
   ChipRow,
@@ -73,6 +75,7 @@ export default function TabletopChessScreen() {
     winner: 'white' | 'black' | 'draw';
     reason: string;
   } | null>(null);
+  const [boardArea, setBoardArea] = useState<{ width: number; height: number } | null>(null);
   const loggedRef = useRef(false);
 
   const isGameOver =
@@ -82,6 +85,19 @@ export default function TabletopChessScreen() {
     game.status === 'draw-insufficient' ||
     game.status === 'draw-50move' ||
     game.status === 'draw-repetition';
+
+  // Keep the screen awake while a chess match is actively in progress
+  useEffect(() => {
+    const keepAwakeTag = 'tabletop-chess';
+    if (phase === 'play' && !isGameOver) {
+      activateKeepAwakeAsync(keepAwakeTag).catch(() => {});
+    } else {
+      deactivateKeepAwake(keepAwakeTag).catch(() => {});
+    }
+    return () => {
+      deactivateKeepAwake(keepAwakeTag).catch(() => {});
+    };
+  }, [phase, isGameOver]);
 
   // Record finished chess games automatically
   useEffect(() => {
@@ -219,8 +235,25 @@ export default function TabletopChessScreen() {
 
   const material = useMemo(() => getMaterialAdvantage(game.board), [game.board]);
 
-  const boardSize = Math.min(winWidth - 20, winHeight - 280, 420);
-  const sqSize = Math.floor(boardSize / 8);
+  // Adapt board dynamically to the exact available space (great on both phones and large tablets)
+  const isTablet = Math.min(winWidth, winHeight) >= 600;
+  const availWidth = boardArea ? boardArea.width : winWidth - 16;
+  const availHeight = boardArea ? boardArea.height : winHeight - 200;
+  const frameBorderTotal = 6;
+  const maxBoardPx = Math.max(240, Math.min(availWidth, availHeight) - frameBorderTotal - 4);
+  const sqSize = Math.floor(maxBoardPx / 8);
+  const boardFrameSize = sqSize * 8 + frameBorderTotal;
+
+  const handleBoardAreaLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (width > 0 && height > 0) {
+      setBoardArea((prev) =>
+        prev && Math.abs(prev.width - width) < 2 && Math.abs(prev.height - height) < 2
+          ? prev
+          : { width, height },
+      );
+    }
+  };
 
   const outcomeBannerText = () => {
     if (overrideOutcome) {
@@ -322,6 +355,8 @@ export default function TabletopChessScreen() {
       <View
         style={[
           styles.hudBar,
+          { maxWidth: Math.max(boardFrameSize, 420) },
+          isTablet && styles.hudBarTablet,
           isBlack && styles.rotated180,
           isTurn && styles.hudBarActive,
           inCheckNow && styles.hudBarCheck,
@@ -335,13 +370,13 @@ export default function TabletopChessScreen() {
                 { backgroundColor: isBlack ? Colors.ink : Colors.white },
               ]}
             />
-            <Text style={styles.hudName} numberOfLines={1}>
+            <Text style={[styles.hudName, isTablet && styles.hudNameTablet]} numberOfLines={1}>
               {playerName} ({isBlack ? 'Black' : 'White'})
             </Text>
             {inCheckNow ? <Text style={styles.checkBadge}>CHECK!</Text> : null}
             {isTurn && !inCheckNow ? <Text style={styles.turnBadge}>YOUR TURN</Text> : null}
           </View>
-          <Text style={styles.capturedRow} numberOfLines={1}>
+          <Text style={[styles.capturedRow, isTablet && styles.capturedRowTablet]} numberOfLines={1}>
             {captured.map((t) => PIECE_SYMBOLS[isBlack ? 'w' : 'b'][t]).join('') || 'No captures yet'}
             {adv > 0 ? `  +${adv}` : ''}
           </Text>
@@ -411,11 +446,11 @@ export default function TabletopChessScreen() {
       {renderPlayerHud('b')}
 
       {/* CENTER CHESSBOARD */}
-      <View style={styles.boardCenterWrap}>
+      <View style={styles.boardCenterWrap} onLayout={handleBoardAreaLayout}>
         <View
           style={[
             styles.boardFrame,
-            { width: sqSize * 8 + 6, height: sqSize * 8 + 6 },
+            { width: boardFrameSize, height: boardFrameSize },
           ]}
         >
           {game.board.map((row, r) => (
@@ -452,9 +487,10 @@ export default function TabletopChessScreen() {
                         style={[
                           styles.pieceDisc,
                           {
-                            width: sqSize * 0.82,
-                            height: sqSize * 0.82,
-                            borderRadius: sqSize * 0.41,
+                            width: sqSize * 0.84,
+                            height: sqSize * 0.84,
+                            borderRadius: sqSize * 0.42,
+                            borderWidth: sqSize >= 64 ? 2.5 : 1.5,
                             backgroundColor:
                               piece.color === 'w'
                                 ? 'rgba(255,255,255,0.92)'
@@ -470,7 +506,7 @@ export default function TabletopChessScreen() {
                           style={[
                             styles.pieceGlyph,
                             {
-                              fontSize: Math.round(sqSize * 0.56),
+                              fontSize: Math.round(sqSize * 0.58),
                               color: piece.color === 'w' ? '#1E293B' : '#FFFFFF',
                             },
                           ]}
@@ -490,6 +526,7 @@ export default function TabletopChessScreen() {
                               width: sqSize * 0.9,
                               height: sqSize * 0.9,
                               borderRadius: sqSize * 0.45,
+                              borderWidth: Math.max(3, Math.round(sqSize * 0.08)),
                             },
                           ]}
                         />
@@ -577,9 +614,9 @@ const styles = StyleSheet.create({
   tableSafe: {
     flex: 1,
     backgroundColor: '#1E293B',
-    justifyContent: 'space-between',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    gap: 6,
   },
   utilityBar: {
     flexDirection: 'row',
@@ -608,6 +645,8 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '180deg' }],
   },
   hudBar: {
+    width: '100%',
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -616,8 +655,12 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#475569',
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 7,
     gap: 8,
+  },
+  hudBarTablet: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
   hudBarActive: {
     borderColor: Colors.green,
@@ -637,6 +680,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderDark,
   },
   hudName: { fontSize: 15, fontWeight: '800', color: Colors.white, flexShrink: 1 },
+  hudNameTablet: { fontSize: 18 },
   turnBadge: {
     fontSize: 10,
     fontWeight: '900',
@@ -660,6 +704,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#CBD5E1',
     marginTop: 2,
+  },
+  capturedRowTablet: {
+    fontSize: 16,
   },
   hudRight: {
     flexDirection: 'row',
@@ -693,6 +740,8 @@ const styles = StyleSheet.create({
   },
   miniActionText: { fontSize: 15 },
   boardCenterWrap: {
+    flex: 1,
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -732,6 +781,7 @@ const styles = StyleSheet.create({
   gameOverCard: {
     position: 'absolute',
     width: '88%',
+    maxWidth: 380,
     backgroundColor: Colors.surface,
     borderRadius: Radii.lg,
     borderWidth: 3,
