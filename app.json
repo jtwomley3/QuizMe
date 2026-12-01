@@ -14,7 +14,7 @@
     "android": {
       "package": "com.quizme.app",
       "adaptiveIcon": {
-        "backgroundColor": "#58CC02",
+        "backgroundColor": "#57C502",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
