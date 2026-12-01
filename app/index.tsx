@@ -19,7 +19,8 @@ type FilterId = 'all' | ActivityCategory;
 
 const FILTERS: { id: FilterId; label: string; emoji: string }[] = [
   { id: 'all', label: 'All Games', emoji: '✨' },
-  { id: 'flashcards', label: 'Flashcards', emoji: '🃏' },
+  { id: 'cards', label: 'Card Games', emoji: '🃏' },
+  { id: 'flashcards', label: 'Flashcards', emoji: '🧠' },
   { id: 'maps', label: 'Maps', emoji: '🗺️' },
   { id: 'puzzles', label: 'Puzzles', emoji: '🧩' },
   { id: 'history', label: 'History', emoji: '⏳' },
@@ -144,48 +145,178 @@ export default function HomeScreen() {
           })}
         </ScrollView>
 
-        {/* Activity Cards Grid */}
-        <View style={styles.grid}>
-          {visibleActivities.map((act) => (
-            <Pressable
-              key={act.id}
-              onPress={() => {
-                hapticTap();
-                router.push(act.route as never);
-              }}
-              style={({ pressed }) => [
-                styles.activityCard,
-                {
-                  borderBottomWidth: pressed ? 2 : 5,
-                  transform: [{ translateY: pressed ? 3 : 0 }],
-                },
-              ]}
-            >
-              <View
-                style={[
-                  styles.activityIconBox,
+        {/* Activity Cards Grid (grouped into clean sections on 'All Games') */}
+        {filter === 'all' ? (
+          <>
+            <View style={styles.sectionHeadingRow}>
+              <Text style={styles.sectionHeading}>🃏 Card Games</Text>
+              <Text style={styles.sectionCount}>Play 9 • Rook • Solitaire</Text>
+            </View>
+            <View style={styles.grid}>
+              {ACTIVITIES.filter((a) => a.category === 'cards').map((act) => (
+                <Pressable
+                  key={act.id}
+                  onPress={() => {
+                    hapticTap();
+                    router.push(act.route as never);
+                  }}
+                  style={({ pressed }) => [
+                    styles.activityCard,
+                    {
+                      borderBottomWidth: pressed ? 2 : 5,
+                      transform: [{ translateY: pressed ? 3 : 0 }],
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.activityIconBox,
+                      {
+                        backgroundColor: act.accentColor,
+                        borderBottomColor: act.accentShadow,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.activityEmoji}>{act.emoji}</Text>
+                  </View>
+                  <Text style={styles.activityTitle} numberOfLines={2}>
+                    {act.title}
+                  </Text>
+                  <Text style={styles.activitySub} numberOfLines={2}>
+                    {act.subtitle}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={styles.sectionHeadingRow}>
+              <Text style={styles.sectionHeading}>📚 Learning & Puzzles</Text>
+            </View>
+            <View style={styles.grid}>
+              {ACTIVITIES.filter((a) => a.category !== 'cards' && a.category !== 'tabletop').map((act) => (
+                <Pressable
+                  key={act.id}
+                  onPress={() => {
+                    hapticTap();
+                    router.push(act.route as never);
+                  }}
+                  style={({ pressed }) => [
+                    styles.activityCard,
+                    {
+                      borderBottomWidth: pressed ? 2 : 5,
+                      transform: [{ translateY: pressed ? 3 : 0 }],
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.activityIconBox,
+                      {
+                        backgroundColor: act.accentColor,
+                        borderBottomColor: act.accentShadow,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.activityEmoji}>{act.emoji}</Text>
+                  </View>
+                  <Text style={styles.activityTitle} numberOfLines={2}>
+                    {act.title}
+                  </Text>
+                  <Text style={styles.activitySub} numberOfLines={2}>
+                    {act.subtitle}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={styles.sectionHeadingRow}>
+              <Text style={styles.sectionHeading}>♟️ Tabletop Two-Player</Text>
+            </View>
+            <View style={styles.grid}>
+              {ACTIVITIES.filter((a) => a.category === 'tabletop').map((act) => (
+                <Pressable
+                  key={act.id}
+                  onPress={() => {
+                    hapticTap();
+                    router.push(act.route as never);
+                  }}
+                  style={({ pressed }) => [
+                    styles.activityCard,
+                    {
+                      borderBottomWidth: pressed ? 2 : 5,
+                      transform: [{ translateY: pressed ? 3 : 0 }],
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.activityIconBox,
+                      {
+                        backgroundColor: act.accentColor,
+                        borderBottomColor: act.accentShadow,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.activityEmoji}>{act.emoji}</Text>
+                    {act.isMultiplayer ? (
+                      <View style={styles.mpBadge}>
+                        <Text style={styles.mpBadgeText}>2P</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text style={styles.activityTitle} numberOfLines={2}>
+                    {act.title}
+                  </Text>
+                  <Text style={styles.activitySub} numberOfLines={2}>
+                    {act.subtitle}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : (
+          <View style={styles.grid}>
+            {visibleActivities.map((act) => (
+              <Pressable
+                key={act.id}
+                onPress={() => {
+                  hapticTap();
+                  router.push(act.route as never);
+                }}
+                style={({ pressed }) => [
+                  styles.activityCard,
                   {
-                    backgroundColor: act.accentColor,
-                    borderBottomColor: act.accentShadow,
+                    borderBottomWidth: pressed ? 2 : 5,
+                    transform: [{ translateY: pressed ? 3 : 0 }],
                   },
                 ]}
               >
-                <Text style={styles.activityEmoji}>{act.emoji}</Text>
-                {act.isMultiplayer ? (
-                  <View style={styles.mpBadge}>
-                    <Text style={styles.mpBadgeText}>2P</Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text style={styles.activityTitle} numberOfLines={2}>
-                {act.title}
-              </Text>
-              <Text style={styles.activitySub} numberOfLines={2}>
-                {act.subtitle}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+                <View
+                  style={[
+                    styles.activityIconBox,
+                    {
+                      backgroundColor: act.accentColor,
+                      borderBottomColor: act.accentShadow,
+                    },
+                  ]}
+                >
+                  <Text style={styles.activityEmoji}>{act.emoji}</Text>
+                  {act.isMultiplayer ? (
+                    <View style={styles.mpBadge}>
+                      <Text style={styles.mpBadgeText}>2P</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={styles.activityTitle} numberOfLines={2}>
+                  {act.title}
+                </Text>
+                <Text style={styles.activitySub} numberOfLines={2}>
+                  {act.subtitle}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -339,6 +470,22 @@ const styles = StyleSheet.create({
   },
   filterTextActive: {
     color: Colors.white,
+  },
+  sectionHeadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  sectionHeading: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: Colors.ink,
+  },
+  sectionCount: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.inkSecondary,
   },
   grid: {
     flexDirection: 'row',

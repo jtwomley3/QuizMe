@@ -22,9 +22,12 @@ export type ActivityId =
   | 'time-and-money'
   | 'mini-sudoku'
   | 'timeline-sorter'
-  | 'tabletop-chess';
+  | 'tabletop-chess'
+  | 'play-nine'
+  | 'rook'
+  | 'solitaire';
 
-export type ActivityCategory = 'flashcards' | 'maps' | 'puzzles' | 'history' | 'tabletop';
+export type ActivityCategory = 'flashcards' | 'maps' | 'puzzles' | 'history' | 'cards' | 'tabletop';
 
 export interface FamilyProfile {
   id: string;
