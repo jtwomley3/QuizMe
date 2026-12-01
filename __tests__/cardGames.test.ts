@@ -13,6 +13,7 @@ import {
   flipInitialCard,
   runPlayNineAiTurn,
   scorePlayNineHand,
+  skipLastCardFlip,
   swapHeldCard,
 } from '../src/activities/play-nine/playNineEngine';
 import {
@@ -107,9 +108,71 @@ describe('Play Nine Engine', () => {
     s = drawFromPile(s, false);
     s = discardHeldCard(s);
     expect(s.step).toBe('must-flip');
+    expect(s.canSkipFlip).toBe(false); // still >1 face-down card left
     const faceDownIdx = s.players[0].cards.findIndex((c) => !c.faceUp);
     s = flipAfterDiscard(s, faceDownIdx);
     expect(s.currentPlayerIdx).toBe(1);
+  });
+
+  it('allows skipping the final card flip when only 1 face-down card remains until someone flips out', () => {
+    let s = createPlayNineMatch(
+      [
+        { name: 'Alice', isAI: false },
+        { name: 'Bob', isAI: false },
+      ],
+      3,
+    );
+    // Complete initial flips for both players
+    s = flipInitialCard(s, 0);
+    s = flipInitialCard(s, 1);
+    s = flipInitialCard(s, 0);
+    s = flipInitialCard(s, 1);
+    expect(s.step).toBe('choose-draw');
+
+    // Set both players to have 7 face-up cards and exactly 1 face-down card (index 7)
+    s = {
+      ...s,
+      players: s.players.map((p) => ({
+        ...p,
+        cards: p.cards.map((c, idx) => ({ ...c, faceUp: idx !== 7 })),
+      })),
+    };
+
+    // Alice draws from deck, discards, and chooses to SKIP flipping her last card
+    s = drawFromPile(s, false);
+    s = discardHeldCard(s);
+    expect(s.step).toBe('must-flip');
+    expect(s.canSkipFlip).toBe(true);
+    s = skipLastCardFlip(s);
+    expect(s.finalTurnTriggerIdx).toBeNull(); // Hole did NOT end!
+    expect(s.players[0].cards[7].faceUp).toBe(false);
+    expect(s.currentPlayerIdx).toBe(1);
+
+    // Bob also draws, discards, and SKIPS flipping his last card
+    s = drawFromPile(s, false);
+    s = discardHeldCard(s);
+    expect(s.canSkipFlip).toBe(true);
+    s = skipLastCardFlip(s);
+    expect(s.finalTurnTriggerIdx).toBeNull();
+    expect(s.players[1].cards[7].faceUp).toBe(false);
+    expect(s.currentPlayerIdx).toBe(0);
+
+    // Now Alice draws, discards, and decides to FLIP her last card -> triggers final turn!
+    s = drawFromPile(s, false);
+    s = discardHeldCard(s);
+    s = flipAfterDiscard(s, 7);
+    expect(s.finalTurnTriggerIdx).toBe(0);
+    expect(s.step).toBe('choose-draw');
+    expect(s.currentPlayerIdx).toBe(1);
+
+    // Bob gets his 1 final turn (even if he skips flipping, the hole ends and reveals all!)
+    s = drawFromPile(s, false);
+    s = discardHeldCard(s);
+    s = skipLastCardFlip(s);
+    expect(s.step).toBe('hole-over');
+    expect(s.players[1].cards[7].faceUp).toBe(true);
+    expect(s.players[0].holeScores).toHaveLength(1);
+    expect(s.players[1].holeScores).toHaveLength(1);
   });
 });
 

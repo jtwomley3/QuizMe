@@ -27,6 +27,8 @@ export interface PlayNineState {
   heldCard: PlayNineCard | null;
   heldFromDiscard: boolean;
   step: PlayNineTurnStep;
+  /** True when player discarded a drawn card with only 1 face-down card left (may skip flipping). */
+  canSkipFlip: boolean;
   initialFlipsLeft: number;
   finalTurnTriggerIdx: number | null;
   lastAction: string;
@@ -129,6 +131,7 @@ export function createPlayNineMatch(
       heldCard: null,
       heldFromDiscard: false,
       step: 'flip-initial',
+      canSkipFlip: false,
       initialFlipsLeft: 2,
       finalTurnTriggerIdx: null,
       lastAction: 'Flip 2 cards to start Hole 1!',
@@ -144,7 +147,7 @@ export function dealPlayNineHole(prev: PlayNineState, rng: () => number = Math.r
   const players = clonePlayers(prev.players).map((p) => {
     const hand = deck.slice(cursor, cursor + 8).map((c) => ({ ...c, faceUp: false }));
     cursor += 8;
-    // AI players automatically flip 2 random starting cards
+    // AI players automatically flip 2 starting cards
     if (p.isAI) {
       hand[0].faceUp = true;
       hand[5].faceUp = true;
@@ -156,7 +159,6 @@ export function dealPlayNineHole(prev: PlayNineState, rng: () => number = Math.r
   const drawPile = deck.slice(cursor);
   const nextHole = prev.holeNumber + 1;
 
-  // Find first human player who needs to do initial 2 flips
   const firstHumanNeedingFlip = players.findIndex((p) => !p.isAI);
   const needsInitialFlip = firstHumanNeedingFlip >= 0;
 
@@ -170,6 +172,7 @@ export function dealPlayNineHole(prev: PlayNineState, rng: () => number = Math.r
     heldCard: null,
     heldFromDiscard: false,
     step: needsInitialFlip ? 'flip-initial' : 'choose-draw',
+    canSkipFlip: false,
     initialFlipsLeft: needsInitialFlip ? 2 : 0,
     finalTurnTriggerIdx: null,
     lastAction: needsInitialFlip
@@ -215,6 +218,7 @@ export function flipInitialCard(state: PlayNineState, cardIndex: number): PlayNi
     players,
     currentPlayerIdx: 0,
     step: 'choose-draw',
+    canSkipFlip: false,
     initialFlipsLeft: 0,
     lastAction: `${players[0].name}’s turn — draw from deck or take discard.`,
   };
@@ -244,13 +248,19 @@ export function drawFromPile(state: PlayNineState, fromDiscard: boolean, rng: ()
     heldCard,
     heldFromDiscard: fromDiscard,
     step: 'resolve-drawn',
+    canSkipFlip: false,
     lastAction: fromDiscard
       ? `${playerName} took ${heldCard.value} — tap a card to replace it.`
       : `${playerName} drew ${heldCard.value} — swap with any card or discard it.`,
   };
 }
 
-function finishPlayerTurn(state: PlayNineState, players: PlayNinePlayer[], discardPile: PlayNineCard[], actionNote: string): PlayNineState {
+function finishPlayerTurn(
+  state: PlayNineState,
+  players: PlayNinePlayer[],
+  discardPile: PlayNineCard[],
+  actionNote: string,
+): PlayNineState {
   const curIdx = state.currentPlayerIdx;
   const curPlayer = players[curIdx];
   const allRevealed = curPlayer.cards.every((c) => c.faceUp);
@@ -284,6 +294,7 @@ function finishPlayerTurn(state: PlayNineState, players: PlayNinePlayer[], disca
       discardPile,
       heldCard: null,
       heldFromDiscard: false,
+      canSkipFlip: false,
       finalTurnTriggerIdx: finalTrigger,
       step: isMatchOver ? 'match-over' : 'hole-over',
       lastAction: isMatchOver
@@ -298,6 +309,7 @@ function finishPlayerTurn(state: PlayNineState, players: PlayNinePlayer[], disca
     discardPile,
     heldCard: null,
     heldFromDiscard: false,
+    canSkipFlip: false,
     currentPlayerIdx: nextIdx,
     finalTurnTriggerIdx: finalTrigger,
     step: 'choose-draw',
@@ -319,14 +331,21 @@ export function swapHeldCard(state: PlayNineState, cardIndex: number): PlayNineS
   return finishPlayerTurn(state, players, discardPile, note);
 }
 
+/**
+ * Discard a card drawn from the face-down Draw Pile.
+ * Official Play Nine Rule:
+ * - If 2+ face-down cards remain: player MUST flip 1 face-down card.
+ * - If exactly 1 face-down card remains: player may EITHER flip their last card (ending/triggering final turn)
+ *   OR keep it hidden and skip flipping (ending their turn without triggering the end of the hole).
+ */
 export function discardHeldCard(state: PlayNineState): PlayNineState {
   if (state.step !== 'resolve-drawn' || !state.heldCard || state.heldFromDiscard) return state;
   const players = clonePlayers(state.players);
   const player = players[state.currentPlayerIdx];
   const discardPile = [...state.discardPile, { ...state.heldCard, faceUp: true }];
-  const hasFaceDown = player.cards.some((c) => !c.faceUp);
+  const faceDownCount = player.cards.filter((c) => !c.faceUp).length;
 
-  if (!hasFaceDown) {
+  if (faceDownCount === 0) {
     return finishPlayerTurn(
       state,
       players,
@@ -335,6 +354,7 @@ export function discardHeldCard(state: PlayNineState): PlayNineState {
     );
   }
 
+  const canSkipFlip = faceDownCount === 1;
   return {
     ...state,
     players,
@@ -342,7 +362,10 @@ export function discardHeldCard(state: PlayNineState): PlayNineState {
     heldCard: null,
     heldFromDiscard: false,
     step: 'must-flip',
-    lastAction: `${player.name} discarded ${state.heldCard.value} — tap 1 face-down card to flip!`,
+    canSkipFlip,
+    lastAction: canSkipFlip
+      ? `${player.name} discarded ${state.heldCard.value} — flip your last card OR skip flipping!`
+      : `${player.name} discarded ${state.heldCard.value} — tap 1 face-down card to flip!`,
   };
 }
 
@@ -359,6 +382,25 @@ export function flipAfterDiscard(state: PlayNineState, cardIndex: number): PlayN
     players,
     state.discardPile,
     `${player.name} flipped ${revealedVal}.`,
+  );
+}
+
+/**
+ * Official Play Nine last-card rule: when only 1 face-down card remains after discarding
+ * a drawn card, the player may choose NOT to flip it and end their turn without ending the hole.
+ */
+export function skipLastCardFlip(state: PlayNineState): PlayNineState {
+  if (state.step !== 'must-flip' || !state.canSkipFlip) return state;
+  const players = clonePlayers(state.players);
+  const player = players[state.currentPlayerIdx];
+  const faceDownCount = player.cards.filter((c) => !c.faceUp).length;
+  if (faceDownCount !== 1) return state;
+
+  return finishPlayerTurn(
+    state,
+    players,
+    state.discardPile,
+    `${player.name} kept their last card hidden and skipped flipping.`,
   );
 }
 
@@ -405,22 +447,24 @@ function evaluateCardPlacement(cards: PlayNineCard[], val: number): { slot: numb
 }
 
 /**
- * Executes a complete smart turn for the current AI player.
+ * Executes a complete smart turn for the current AI player,
+ * including using the official last-card skip rule when holding a high visible score.
  */
 export function runPlayNineAiTurn(state: PlayNineState, rng: () => number = Math.random): PlayNineState {
   const player = state.players[state.currentPlayerIdx];
   if (!player || !player.isAI || state.step !== 'choose-draw') return state;
 
   const topDiscard = state.discardPile[state.discardPile.length - 1];
-  const discardEval = topDiscard ? evaluateCardPlacement(player.cards, topDiscard.value) : { slot: -1, benefit: -999 };
+  const discardEval = topDiscard
+    ? evaluateCardPlacement(player.cards, topDiscard.value)
+    : { slot: -1, benefit: -999 };
 
-  // Take discard if it completes a match or gives a strong improvement (<= 4 or benefit >= 4)
   if (topDiscard && discardEval.slot >= 0 && (discardEval.benefit >= 4 || topDiscard.value <= 2)) {
     const afterDraw = drawFromPile(state, true, rng);
     return swapHeldCard(afterDraw, discardEval.slot);
   }
 
-  // Otherwise draw from face-down deck
+  // Draw from face-down deck
   const afterDraw = drawFromPile(state, false, rng);
   if (!afterDraw.heldCard) return afterDraw;
 
@@ -434,14 +478,26 @@ export function runPlayNineAiTurn(state: PlayNineState, rng: () => number = Math
 
   const afterDiscard = discardHeldCard(afterDraw);
   if (afterDiscard.step === 'must-flip') {
-    const curCards = afterDiscard.players[afterDiscard.currentPlayerIdx].cards;
-    const faceDownIndices = curCards
+    const curPlayer = afterDiscard.players[afterDiscard.currentPlayerIdx];
+    const remainingDown = curPlayer.cards
       .map((c, idx) => (!c.faceUp ? idx : -1))
       .filter((idx) => idx >= 0);
-    if (faceDownIndices.length > 0) {
-      const pickIdx = faceDownIndices[Math.floor(rng() * faceDownIndices.length)];
+
+    // If only 1 face-down card remains, decide whether to go out or skip flipping!
+    if (afterDiscard.canSkipFlip && remainingDown.length === 1) {
+      const visibleTotal = scorePlayNineHand(curPlayer.cards, true).total;
+      const shouldGoOut =
+        afterDiscard.finalTurnTriggerIdx !== null || visibleTotal <= 12 || rng() < 0.25;
+      if (!shouldGoOut) {
+        return skipLastCardFlip(afterDiscard);
+      }
+    }
+
+    if (remainingDown.length > 0) {
+      const pickIdx = remainingDown[Math.floor(rng() * remainingDown.length)];
       return flipAfterDiscard(afterDiscard, pickIdx);
     }
   }
+
   return afterDiscard;
 }
